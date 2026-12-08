@@ -1,0 +1,18 @@
+# Netlify configuration — Stories of the Year
+# Docs: https://docs.netlify.com/frameworks/next-js/overview/
+# The Next.js Runtime is applied automatically by Netlify for Next.js 15
+# (App Router). Do NOT set a custom publish directory for Next.js apps:
+# Netlify detects the framework and manages the output itself.
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Sensible defaults for a public, free landing page.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
