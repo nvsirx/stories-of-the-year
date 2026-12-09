@@ -9,7 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "next": "^15.5.9",
+    "openai": "^7.71.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

@@ -27,6 +27,98 @@ type Tone = (typeof tones)[number]["value"];
 
 type Notice = { kind: "nudge" | "saved" | "error"; text: string } | null;
 
+type Phase = "input" | "writing" | "story" | "error";
+
+type Section = { heading: string; body: string };
+
+const KNOWN_HEADINGS = [
+  "Title of the Year",
+  "Opening",
+  "Key Chapters",
+  "Turning Points",
+  "What I Learned",
+  "Closing",
+];
+
+/**
+ * Turn the streamed markdown into sections. Safe on partial text:
+ * a heading that is still arriving (no body yet, or a half-typed heading
+ * on the last line) is held back until it is recognisable.
+ */
+function parseSections(raw: string): Section[] {
+  let text = raw.replace(/\r\n/g, "\n");
+
+  // Hold back a trailing line that looks like a heading still being typed.
+  const lastBreak = text.lastIndexOf("\n");
+  const lastLine = lastBreak >= 0 ? text.slice(lastBreak + 1) : text;
+  if (/^#{1,3}\s?[\w ]{0,24}$/.test(lastLine.trim()) && lastLine.trim().startsWith("#")) {
+    const candidate = lastLine.replace(/^#{1,3}\s?/, "").trim();
+    if (!KNOWN_HEADINGS.includes(candidate)) {
+      text = lastBreak >= 0 ? text.slice(0, lastBreak) : "";
+    }
+  }
+
+  const sections: Section[] = [];
+  const parts = text.split(/^##\s+/m);
+  for (const part of parts) {
+    const trimmed = part.replace(/^\s+/, "");
+    if (!trimmed) continue;
+    const newlineAt = trimmed.indexOf("\n");
+    if (newlineAt === -1) {
+      // A complete heading with no body yet (or a lone line of prose).
+      const maybeHeading = trimmed.trim();
+      if (KNOWN_HEADINGS.includes(maybeHeading)) {
+        sections.push({ heading: maybeHeading, body: "" });
+      } else if (sections.length > 0) {
+        const last = sections[sections.length - 1];
+        last.body = last.body ? `${last.body}\n${trimmed}` : trimmed;
+      } else {
+        sections.push({ heading: "", body: trimmed });
+      }
+      continue;
+    }
+    const heading = trimmed.slice(0, newlineAt).trim();
+    const body = trimmed.slice(newlineAt + 1).replace(/^\s+/, "");
+    if (KNOWN_HEADINGS.includes(heading)) {
+      sections.push({ heading, body });
+    } else if (sections.length > 0) {
+      const last = sections[sections.length - 1];
+      const extra = body ? `${heading}\n${body}` : heading;
+      last.body = last.body ? `${last.body}\n\n${extra}` : extra;
+    } else {
+      sections.push({ heading: "", body: trimmed });
+    }
+  }
+  return sections;
+}
+
+function storyToPlainText(sections: Section[]): string {
+  return sections
+    .map((s) => {
+      const body = s.body.trim();
+      if (s.heading === "Title of the Year") return body;
+      return s.heading ? `${s.heading}\n\n${body}` : body;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function Paragraphs({ body }: { body: string }) {
+  const paras = body
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
+    .filter(Boolean);
+  return (
+    <>
+      {paras.map((p, i) => (
+        <p key={i} className={i > 0 ? "mt-4" : undefined}>
+          {p}
+        </p>
+      ))}
+    </>
+  );
+}
+
 export default function CreateForm() {
   const [text, setText] = useState("");
   const [tone, setTone] = useState<Tone>("reflective");
@@ -34,6 +126,12 @@ export default function CreateForm() {
   const [notice, setNotice] = useState<Notice>(null);
   const [restored, setRestored] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [phase, setPhase] = useState<Phase>("input");
+  const [storyRaw, setStoryRaw] = useState("");
+  const [errorText, setErrorText] = useState("");
+  const [copied, setCopied] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Restore an autosaved draft on revisit.
   useEffect(() => {
@@ -69,6 +167,12 @@ export default function CreateForm() {
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
   const charCount = text.length;
   const selectedTone = tones.find((t) => t.value === tone) ?? tones[0];
+
+  const sections = parseSections(storyRaw);
+  const titleSection = sections.find((s) => s.heading === "Title of the Year");
+  const storyTitle = titleSection?.body.trim().split("\n")[0]?.trim() ?? "";
+  const bodySections = sections.filter((s) => s !== titleSection);
+  const isWriting = phase === "writing";
 
   function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -119,7 +223,7 @@ export default function CreateForm() {
     fileInputRef.current?.focus();
   }
 
-  function handleWrite() {
+  async function startGeneration() {
     if (!text.trim()) {
       setNotice({
         kind: "nudge",
@@ -128,12 +232,208 @@ export default function CreateForm() {
       document.getElementById("year-notes")?.focus();
       return;
     }
-    setNotice({
-      kind: "saved",
-      text: "Your words are saved on this device — nothing is lost. The writing engine is the next step we're building; when it arrives, this draft and the tone you chose will be the first thing it reads.",
-    });
+    setNotice(null);
+    setCopied(false);
+    setStoryRaw("");
+    setPhase("writing");
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch("/api/story", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim(), tone }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        let message =
+          "The writing engine couldn't be reached just now. Your words are saved — give it a moment and try again.";
+        try {
+          const data = (await res.json()) as { message?: string };
+          if (data?.message) message = data.message;
+        } catch {
+          /* keep the plain fallback message */
+        }
+        setErrorText(message);
+        setPhase("error");
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let received = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += decoder.decode(value, { stream: true });
+        setStoryRaw(received);
+      }
+      received += decoder.decode();
+      setStoryRaw(received);
+
+      if (!received.trim()) {
+        setErrorText(
+          "The writing engine answered with silence this time. Your words are saved — please try again.",
+        );
+        setPhase("error");
+        return;
+      }
+      setPhase("story");
+    } catch (error) {
+      if ((error as Error)?.name === "AbortError") return;
+      setErrorText(
+        "Something interrupted the writing before it could finish. Your words are saved — please try again.",
+      );
+      setPhase("error");
+    } finally {
+      abortRef.current = null;
+    }
   }
 
+  async function copyStory() {
+    const plain = storyToPlainText(sections);
+    if (!plain) return;
+    try {
+      await navigator.clipboard.writeText(plain);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2600);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function startOver() {
+    abortRef.current?.abort();
+    setStoryRaw("");
+    setCopied(false);
+    setPhase("input");
+    document.getElementById("year-notes")?.focus();
+  }
+
+  /* ------------------------------ Story view ------------------------------ */
+  if (phase === "writing" || phase === "story" || phase === "error") {
+    return (
+      <div>
+        <div aria-live="polite" aria-busy={isWriting}>
+          {isWriting && (
+            <div className="mb-10 flex items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+              </span>
+              <span className="tracking-wide">
+                Writing your story — in a {selectedTone.label.toLowerCase()} voice, from your words alone
+              </span>
+            </div>
+          )}
+
+          {storyTitle && (
+            <div className="animate-rise text-center">
+              <p className="text-xs font-medium tracking-[0.22em] uppercase text-zinc-400 dark:text-zinc-500">
+                Title of the Year
+              </p>
+              <h2 className="font-display mx-auto mt-4 max-w-2xl text-4xl leading-[1.1] font-medium tracking-tight text-balance sm:text-5xl">
+                {storyTitle}
+              </h2>
+              <div
+                className="mx-auto mt-8 h-px w-24 bg-gradient-to-r from-transparent via-amber-500/60 to-transparent"
+                aria-hidden="true"
+              />
+            </div>
+          )}
+
+          <div className="mt-12 space-y-6">
+            {bodySections.map((section, i) => (
+              <section
+                key={`${section.heading}-${i}`}
+                className="animate-rise rounded-3xl border border-zinc-200/90 bg-white/60 p-7 backdrop-blur sm:p-9 dark:border-white/10 dark:bg-white/[0.03]"
+                style={{ animationDelay: `${Math.min(i * 90, 360)}ms` }}
+              >
+                {section.heading && (
+                  <h3 className="text-xs font-semibold tracking-[0.22em] uppercase text-amber-700 dark:text-amber-400">
+                    {section.heading}
+                  </h3>
+                )}
+                <div
+                  className={`leading-[1.85] text-pretty text-zinc-700 dark:text-zinc-200 ${section.heading ? "mt-4 text-base sm:text-lg" : "text-base sm:text-lg"}`}
+                >
+                  {section.body.trim() ? (
+                    <Paragraphs body={section.body} />
+                  ) : (
+                    <p className="text-zinc-400 italic dark:text-zinc-500">…</p>
+                  )}
+                </div>
+              </section>
+            ))}
+          </div>
+
+          {phase === "error" && (
+            <div
+              role="alert"
+              className="animate-rise rounded-3xl border border-rose-300/60 bg-rose-50/70 p-7 text-center backdrop-blur sm:p-9 dark:border-rose-400/20 dark:bg-rose-500/[0.06]"
+            >
+              <p className="font-display text-lg leading-relaxed font-medium text-pretty sm:text-xl">
+                {errorText}
+              </p>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={startGeneration}
+                  className="inline-flex items-center justify-center rounded-full bg-zinc-900 px-7 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 dark:bg-amber-400 dark:text-zinc-950 dark:hover:bg-amber-300"
+                >
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={startOver}
+                  className="inline-flex items-center justify-center rounded-full border border-zinc-300/80 px-7 py-3 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+                >
+                  Back to your words
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {phase === "story" && (
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={copyStory}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-zinc-900 px-8 py-3.5 text-sm font-semibold text-white shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:bg-zinc-700 dark:bg-amber-400 dark:text-zinc-950 dark:shadow-[0_18px_40px_-12px_rgba(245,158,11,0.45)] dark:hover:bg-amber-300"
+            >
+              {copied ? "Copied — it's yours" : "Copy story"}
+            </button>
+            <button
+              type="button"
+              onClick={startGeneration}
+              className="inline-flex items-center justify-center rounded-full border border-zinc-300/80 px-8 py-3.5 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+            >
+              Generate again
+            </button>
+            <button
+              type="button"
+              onClick={startOver}
+              className="inline-flex items-center justify-center rounded-full px-6 py-3.5 text-sm font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+            >
+              Start over
+            </button>
+          </div>
+        )}
+
+        {isWriting && (
+          <p className="mt-10 text-center text-sm text-zinc-400 dark:text-zinc-500">
+            Stay on this page — the words arrive as they are written.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  /* ------------------------------ Input view ------------------------------ */
   return (
     <div>
       {/* Notes */}
@@ -271,7 +571,7 @@ export default function CreateForm() {
       <div className="mt-12 text-center">
         <button
           type="button"
-          onClick={handleWrite}
+          onClick={startGeneration}
           className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-zinc-900 px-9 py-4 text-base font-semibold text-white shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:bg-zinc-700 sm:w-auto sm:min-w-72 dark:bg-amber-400 dark:text-zinc-950 dark:shadow-[0_18px_40px_-12px_rgba(245,158,11,0.45)] dark:hover:bg-amber-300"
         >
           Write My Story
@@ -294,9 +594,9 @@ export default function CreateForm() {
         </p>
         <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-zinc-400 dark:text-zinc-500">
           Your draft autosaves on this device as you type
-          {restored ? " — welcome back, we kept your words" : ""}. The writing
-          engine arrives in the next step; until then, everything you pour in
-          here stays safe.
+          {restored ? " — welcome back, we kept your words" : ""}. When you
+          press the button, your words are sent to the writing engine and
+          returned as a story; nothing of yours is kept on our side.
         </p>
       </div>
 
@@ -314,13 +614,6 @@ export default function CreateForm() {
             <p className="font-display text-base leading-relaxed font-medium text-pretty sm:text-lg">
               {notice.text}
             </p>
-            {notice.kind === "saved" && (
-              <p className="mt-2.5 text-sm text-zinc-500 dark:text-zinc-400">
-                Tone saved: {selectedTone.label.toLowerCase()} ·{" "}
-                {wordCount.toLocaleString()}{" "}
-                {wordCount === 1 ? "word" : "words"} kept
-              </p>
-            )}
           </div>
         )}
       </div>

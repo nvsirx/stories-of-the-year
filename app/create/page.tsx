@@ -63,8 +63,8 @@ export default function CreatePage() {
 
           <p className="animate-rise animate-rise-2 mx-auto mt-6 max-w-xl leading-relaxed text-pretty text-zinc-500 sm:text-lg dark:text-zinc-400">
             Don&rsquo;t write the story. Just bring the pieces — in any order,
-            in your own words. Shaping them is the next step; gathering them
-            honestly is this one.
+            in your own words. Gathering them honestly is your part; shaping
+            them into a story is ours.
           </p>
         </div>
 

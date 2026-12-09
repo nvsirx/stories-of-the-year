@@ -188,7 +188,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Create — the input screen is open; generation is the next step */}
+        {/* Create — the writing desk, with live AI generation */}
         <section id="create" className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pb-28 sm:px-10 sm:pb-36">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-display text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
@@ -196,9 +196,8 @@ export default function Home() {
             </h2>
             <p className="mx-auto mt-5 max-w-lg leading-relaxed text-zinc-500 dark:text-zinc-400">
               The writing desk is open. Bring the fragments, choose a tone,
-              and your draft is kept safe on your device — the engine that
-              turns drafts into finished stories is the next step, and your
-              words will be waiting for it.
+              and watch your year come back as a finished story — written
+              live, from your words alone.
             </p>
             <div className="mt-9">
               <a
