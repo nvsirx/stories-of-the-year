@@ -673,7 +673,7 @@ export default function CreateForm() {
 
         {phase === "story" && (
           <>
-            <div className="sticky bottom-3 z-20 mt-12 rounded-[1.75rem] border border-zinc-200/90 bg-[#faf7f2]/85 p-3 shadow-[0_20px_45px_-20px_rgba(0,0,0,0.35)] backdrop-blur-md sm:static sm:border-transparent sm:bg-transparent sm:p-0 sm:shadow-none dark:border-white/10 dark:bg-[#161310]/85 dark:sm:border-transparent dark:sm:bg-transparent">
+            <div className="fixed inset-x-6 bottom-3 z-20 mt-12 rounded-[1.75rem] border border-zinc-200/90 bg-[#faf7f2]/85 p-3 shadow-[0_20px_45px_-20px_rgba(0,0,0,0.35)] backdrop-blur-md sm:static sm:border-transparent sm:bg-transparent sm:p-0 sm:shadow-none dark:border-white/10 dark:bg-[#161310]/85 dark:sm:border-transparent dark:sm:bg-transparent">
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
@@ -710,6 +710,8 @@ export default function CreateForm() {
             <p className="mt-8 text-center text-xs tracking-wide text-zinc-400 dark:text-zinc-500">
               Written from your words alone — nothing added, nothing kept on our side.
             </p>
+            {/* Spacer so the floating mobile action bar never covers the closing line */}
+            <div className="h-52 sm:hidden" aria-hidden="true" />
           </>
         )}
       </div>
