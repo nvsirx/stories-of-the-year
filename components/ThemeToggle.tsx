@@ -40,7 +40,7 @@ export default function ThemeToggle() {
           : "Toggle colour theme"
       }
       title={theme === "dark" ? "Light mode" : "Dark mode"}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-300/70 text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-300/70 text-zinc-600 transition duration-300 hover:border-zinc-400 hover:text-zinc-900 active:scale-[0.96] dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
     >
       {theme === "dark" ? (
         <svg

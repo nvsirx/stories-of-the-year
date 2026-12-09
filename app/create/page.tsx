@@ -21,7 +21,7 @@ export default function CreatePage() {
       <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 sm:px-10">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-full border border-zinc-300/70 px-4 py-2 text-sm font-medium text-zinc-600 transition hover:border-zinc-400 hover:text-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-zinc-300/70 px-4 py-2 text-sm font-medium text-zinc-600 transition duration-300 hover:border-zinc-400 hover:text-zinc-900 active:scale-[0.98] dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
         >
           <svg
             width="15"
