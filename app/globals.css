@@ -88,7 +88,12 @@ body {
 }
 
 .animate-rise {
-  animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* "backwards", not "both": the final keyframe (opacity 1, translateY(0))
+     equals the natural state, and a forwards fill would leave a permanent
+     identity transform on the element — which becomes the containing block
+     for any fixed-position descendant (e.g. the floating results action
+     bar) and silently breaks its positioning. */
+  animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .animate-rise-1 {
   animation-delay: 0.08s;
