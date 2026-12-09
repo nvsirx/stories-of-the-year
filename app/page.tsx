@@ -95,7 +95,7 @@ export default function Home() {
 
           <div className="animate-rise animate-rise-4 mt-11">
             <a
-              href="#create"
+              href="/create"
               className="inline-flex items-center gap-2.5 rounded-full bg-zinc-900 px-9 py-4 text-base font-semibold text-white shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:bg-zinc-700 focus-visible:outline-amber-500 dark:bg-amber-400 dark:text-zinc-950 dark:shadow-[0_18px_40px_-12px_rgba(245,158,11,0.45)] dark:hover:bg-amber-300"
             >
               Create My Story
@@ -188,24 +188,38 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Create — honest placeholder for the next build step */}
+        {/* Create — the input screen is open; generation is the next step */}
         <section id="create" className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pb-28 sm:px-10 sm:pb-36">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-display text-4xl leading-tight font-medium tracking-tight text-balance sm:text-5xl">
               Your year already happened. Now let it be told.
             </h2>
             <p className="mx-auto mt-5 max-w-lg leading-relaxed text-zinc-500 dark:text-zinc-400">
-              The story builder opens in the next release of Stories of the
-              Year — this page is the front door, and it is live first so the
-              real thing has a home worth arriving at.
+              The writing desk is open. Bring the fragments, choose a tone,
+              and your draft is kept safe on your device — the engine that
+              turns drafts into finished stories is the next step, and your
+              words will be waiting for it.
             </p>
             <div className="mt-9">
-              <span className="inline-flex cursor-not-allowed items-center gap-2.5 rounded-full bg-zinc-900/90 px-9 py-4 text-base font-semibold text-white opacity-80 dark:bg-amber-400/90 dark:text-zinc-950">
+              <a
+                href="/create"
+                className="inline-flex items-center gap-2.5 rounded-full bg-zinc-900 px-9 py-4 text-base font-semibold text-white shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:bg-zinc-700 focus-visible:outline-amber-500 dark:bg-amber-400 dark:text-zinc-950 dark:shadow-[0_18px_40px_-12px_rgba(245,158,11,0.45)] dark:hover:bg-amber-300"
+              >
                 Create My Story
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-950/15">
-                  Coming next
-                </span>
-              </span>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </a>
             </div>
           </div>
         </section>
