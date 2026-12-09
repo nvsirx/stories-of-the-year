@@ -159,6 +159,27 @@ async function copyTextToClipboard(value: string): Promise<boolean> {
   }
 }
 
+/** Render the light inline markdown the model is allowed: **bold** and *italic*. */
+function renderInline(text: string, keyPrefix: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong
+          key={`${keyPrefix}-${i}`}
+          className="font-semibold text-zinc-900 dark:text-white"
+        >
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.length > 2 && part.startsWith("*") && part.endsWith("*")) {
+      return <em key={`${keyPrefix}-${i}`}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
 function Paragraphs({
   body,
   caret = false,
@@ -186,7 +207,7 @@ function Paragraphs({
             .filter(Boolean)
             .join(" ")}
         >
-          {p}
+          {renderInline(p, `p${i}`)}
           {caret && i === paras.length - 1 && (
             <span className="story-caret" aria-hidden="true" />
           )}
