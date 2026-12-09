@@ -711,7 +711,7 @@ export default function CreateForm() {
               Written from your words alone — nothing added, nothing kept on our side.
             </p>
             {/* Spacer so the floating mobile action bar never covers the closing line */}
-            <div className="h-52 sm:hidden" aria-hidden="true" />
+            <div className="h-72 sm:hidden" aria-hidden="true" />
           </>
         )}
       </div>
